@@ -1,0 +1,95 @@
+// Правая колонка, середина: что сейчас играет (Spotify или Apple Music)
+import { run } from "uebersicht";
+
+export const refreshFrequency = 1000;
+
+export const command = `
+dir="$HOME/Library/Application Support/Übersicht/widgets/desk"
+if pgrep -xq Spotify; then out=$(osascript "$dir/np-spotify.applescript" 2>/dev/null)
+elif pgrep -xq Music; then out=$(osascript "$dir/np-music.applescript" 2>/dev/null)
+else out=none; fi
+echo "$out"
+art=$(printf '%s' "$out" | awk -F'[|][|][|]' '{print $7}')
+case "$art" in
+  file:*) p="\${art#file:}"; [ -f "$p" ] && { echo "@@@"; base64 -i "$p"; } ;;
+esac
+`;
+
+export const className = `
+  top: 152px;
+  right: 18px;
+  width: 225px;
+  color: #fff;
+  font-family: -apple-system, "SF Pro Text", sans-serif;
+  text-shadow: 0 1px 3px rgba(0,0,0,.3);
+  -webkit-font-smoothing: antialiased;
+  .wrap { display: flex; gap: 10px; align-items: stretch; }
+  .art {
+    width: 60px; height: 60px; border-radius: 4px; flex: none;
+    background: rgba(255,255,255,.15) center / cover no-repeat;
+    box-shadow: 0 2px 8px rgba(0,0,0,.3);
+  }
+  .info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .title { font-size: 11.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .artist { font-size: 9.5px; opacity: .8; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar { height: 2px; background: rgba(255,255,255,.3); border-radius: 1px; margin-top: 7px; }
+  .bar div { height: 100%; background: #fff; border-radius: 1px; }
+  .bottom { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; font-size: 8.5px; opacity: .85; }
+  .ctrl { display: flex; gap: 12px; align-items: center; }
+  .btn { cursor: pointer; display: flex; }
+  .btn:hover { opacity: .7; }
+`;
+
+const fmt = (s) => {
+  s = Math.max(0, Math.floor(s || 0));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
+const toNum = (s) => parseFloat(String(s || "0").replace(",", "."));
+
+const ICON = {
+  prev: <path d="M2 1v8M9 1L4 5l5 4z" />,
+  next: <path d="M8 1v8M1 1l5 4-5 4z" />,
+  play: <path d="M2 1l7 4-7 4z" />,
+  pause: <path d="M2.5 1v8M7.5 1v8" />,
+};
+
+const Btn = ({ icon, onClick }) => (
+  <div className="btn" onClick={onClick}>
+    <svg width="10" height="10" viewBox="0 0 10 10" fill="#fff" stroke="#fff" strokeWidth="1.3" strokeLinejoin="round">
+      {ICON[icon]}
+    </svg>
+  </div>
+);
+
+export const render = ({ output }) => {
+  if (!output || output.trim() === "none") return null;
+  const [meta, b64] = output.split("@@@");
+  const [app, state, name, artist, pos, dur, art] = meta.trim().split("|||");
+  if (!name) return null;
+
+  const position = toNum(pos), duration = toNum(dur);
+  const artUrl = b64 ? `data:image/jpeg;base64,${b64.replace(/\s/g, "")}` : art;
+  const tell = (cmd) => run(`osascript -e 'tell application "${app}" to ${cmd}'`);
+
+  return (
+    <div className="wrap">
+      <div className="art" style={{ backgroundImage: artUrl ? `url("${artUrl}")` : "none" }} />
+      <div className="info">
+        <div className="title">{name}</div>
+        <div className="artist">{artist}</div>
+        <div className="bar">
+          <div style={{ width: `${duration ? Math.min(100, (position / duration) * 100) : 0}%` }} />
+        </div>
+        <div className="bottom">
+          <span>{fmt(position)}</span>
+          <div className="ctrl">
+            <Btn icon="prev" onClick={() => tell("previous track")} />
+            <Btn icon={state === "playing" ? "pause" : "play"} onClick={() => tell("playpause")} />
+            <Btn icon="next" onClick={() => tell("next track")} />
+          </div>
+          <span>{fmt(duration)}</span>
+        </div>
+      </div>
+    </div>
+  );
+};
