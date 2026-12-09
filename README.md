@@ -21,8 +21,17 @@
 
 ```sh
 ./install.sh          # виджеты + шрифты
-./install.sh --apps   # + скачать Übersicht и Wallper
+./install.sh --apps   # + скачать Übersicht и Wallper, запустить их
 ```
+
+Новый Mac с нуля:
+
+```sh
+git clone git@github.com:Omar9526/widgets.git ~/Desktop/UbersichtDesk
+~/Desktop/UbersichtDesk/install.sh --apps
+```
+
+Вручную остаётся: выбрать обои в Wallper и (по желанию) добавить Übersicht в автозапуск.
 
 После правок в репозитории снова запусти `./install.sh` — он скопирует виджеты в
 `~/Library/Application Support/Übersicht/widgets/desk/`.
